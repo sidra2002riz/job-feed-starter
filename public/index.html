@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Jobs</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #eef2ff; color: #1e1b4b; }
+  main { max-width: 960px; margin: auto; padding: 16px; }
+  h1 { margin: 0 0 16px; padding: 28px 20px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #4f46e5, #9333ea); }
+  input, select { width: 100%; padding: 13px; margin-bottom: 10px; font-size: 16px; border: 1px solid #c7d2fe; border-radius: 10px; background: #fff; }
+  input:focus, select:focus { outline: 3px solid #a5b4fc; }
+  #count { margin: 6px 0 12px; font-weight: 600; }
+  #list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .card { background: #fff; border-radius: 14px; padding: 16px; border-top: 4px solid #6366f1; box-shadow: 0 4px 12px #312e8118; overflow-wrap: anywhere; }
+  .card h2 { font-size: 17px; margin: 0 0 6px; }
+  .card p { margin: 4px 0; font-size: 14px; color: #4b5563; }
+  a { color: #4f46e5; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fresher Jobs</h1>
+  <input id="q" type="search" placeholder="Search job title, e.g. analyst" aria-label="Search job title">
+  <select id="city" aria-label="City"><option value="">All cities</option></select>
+  <div id="count" aria-live="polite">Loading...</div>
+  <div id="list"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const low = v => String(v ?? "").trim().toLowerCase();
+let jobs = [];
+
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function show() {
+  const q = low($("q").value), city = $("city").value;
+  const found = jobs.filter(j => low(j.title).includes(q) && (!city || low(j.city) === city));
+  $("count").textContent = found.length + " jobs found";
+  $("list").replaceChildren();
+  for (const job of found) {
+    const card = add($("list"), "div", "");
+    card.className = "card";
+    add(card, "h2", job.title);
+    add(card, "p", job.company + " · " + job.city);
+    for (const [key, value] of Object.entries(job)) {
+      if (["title", "company", "city", "id"].includes(key) || value === null || value === "") continue;
+      if (/^https?:\/\//.test(value)) {
+        const a = add(add(card, "p", ""), "a", "View job");
+        a.href = value; a.target = "_blank"; a.rel = "noopener";
+      } else {
+        add(card, "p", key.replaceAll("_", " ") + ": " + value);
+      }
+    }
+  }
+}
+
+fetch("/jobs")
+  .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+  .then(data => {
+    jobs = data.jobs;
+    const cities = new Map(jobs.filter(j => j.city).map(j => [low(j.city), j.city]));
+    for (const [value, name] of [...cities].sort()) $("city").add(new Option(name, value));
+    $("q").oninput = $("city").onchange = show;
+    show();
+  })
+  .catch(() => $("count").textContent = "Could not load jobs. Check the terminal for errors.");
+</script>
+</body>
+</html>
